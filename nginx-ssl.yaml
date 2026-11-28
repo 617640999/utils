@@ -1,0 +1,69 @@
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: info
+external-controller: 127.0.0.1:9090
+
+dns:
+  enable: true
+  ipv6: false
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  fallback:
+    - 8.8.8.8
+    - 1.1.1.1
+p: &p
+  { name: "CF-VLESS-WS", type: vless, server: 617.us.ci, port: 443, uuid: 1975e9dc-dd3a-4e96-b9c3-84215e113548, tls: true, servername: 617.us.ci, network: ws, ws-opts: { path: /go, headers: { Host: 617.us.ci } }, udp: true, smux: { enable: true, protocol: smux, max-connections: 8, padding: true } }
+proxies:
+  - {<<: *p, name: "Cloudflare-1",  server: 172.66.202.59}
+  - {<<: *p, name: "Cloudflare-2",  server: 172.66.201.98 }
+  - {<<: *p, name: "Cloudflare-3",  server: 172.64.52.168}
+  - {<<: *p, name: "Cloudflare-4",  server: 172.66.199.253}
+  - {<<: *p, name: "Cloudflare-5",  server: 172.66.202.59}
+  - {<<: *p, name: "Cloudflare-6",  server: 104.18.36.1}
+  - {<<: *p, name: "Cloudflare-7",  server: 172.67.87.143}
+  - name: "CF-VLESS-WS"
+    type: vless
+    server: 617.us.ci
+    port: 443
+    uuid: 1975e9dc-dd3a-4e96-b9c3-84215e113548
+    tls: true
+    servername: 617.us.ci
+    network: ws
+    ws-opts:
+      path: /go
+      headers:
+        Host: 617.us.ci
+    udp: true
+    smux: { enable: true, protocol: smux, max-connections: 8, padding: true} 
+proxy-groups:
+  - name: loadbalance
+    url: https://www.gstatic.com/generate_204
+    type: load-balance
+    strategy: round-robin
+    timeout: 5000
+    interval: 300
+    proxies:
+      - Cloudflare-1
+      - Cloudflare-2
+      - Cloudflare-4
+      - Cloudflare-5
+  - name: "🚀 节点选择"
+    url: https://cp.cloudflare.com/generate_204  
+    type: select
+    proxies:
+      - loadbalance
+      - "CF-VLESS-WS"
+      - Cloudflare-1
+      - Cloudflare-2
+      - Cloudflare-4
+      - Cloudflare-5
+      - DIRECT
+
+rules:
+  - GEOIP,LAN,DIRECT
+  - GEOIP,CN,DIRECT
+  - MATCH,🚀 节点选择
